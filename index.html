@@ -122,10 +122,15 @@ const libertasPanel=document.createElement('details');libertasPanel.id='libertas
 const libertasSummary=document.createElement('summary');libertasSummary.textContent='✧ Ars Animae · Libertas';
 const libertasAdd=document.createElement('button');libertasAdd.type='button';libertasAdd.textContent='+ Nova caixa de texto';
 const libertasRows=document.createElement('div');libertasRows.id='libertasRows';
-libertasPanel.append(libertasSummary,libertasAdd);writing.after(libertasPanel,libertasRows);
+libertasPanel.append(libertasSummary,libertasAdd);wrap.after(libertasPanel,libertasRows);
+const textOverlay=document.createElement("div");textOverlay.id="libertasOverlay";wrap.append(textOverlay);
+const finishText=document.createElement("button");finishText.type="button";finishText.textContent="Concluir composição";libertasPanel.append(finishText);finishText.onclick=()=>{libertasPanel.open=false;changed()};
 const libertasFonts=['Georgia','Aquiline Two','UnifrakturMaguntia','Great Vibes','Cormorant Garamond','Pinyon Script','sans-serif'];
 function libertasBlock(data={}){if(libertasRows.children.length>=30)return;
  const box=document.createElement('section');box.className='libertasBlock';
+ const preview=document.createElement('div');preview.className='libertasPreview';textOverlay.append(preview);
+ const clamp=(v,a,b,d)=>Number.isFinite(+v)?Math.max(a,Math.min(b,+v)):d;
+ let x=clamp(data.x,0,100,50),y=clamp(data.y,0,100,Math.min(90,15+libertasRows.children.length*15));
  const t=document.createElement('textarea');t.placeholder='Seu fragmento…';t.setAttribute('aria-label','Texto independente');t.maxLength=12000;t.value=typeof data.text==='string'?data.text.slice(0,12000):'';
  const tools=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Personalizar texto';tools.append(summary);
  function field(label,el){const l=document.createElement('label');l.textContent=label;l.append(el);tools.append(l);return el;}
@@ -134,14 +139,20 @@ function libertasBlock(data={}){if(libertasRows.children.length>=30)return;
  const size=field('Tamanho',document.createElement('input'));size.type='range';size.min=12;size.max=48;size.value=Number.isFinite(+data.size)?Math.max(12,Math.min(48,+data.size)):20;
  const color=field('Cor',document.createElement('input'));color.type='color';color.value=/^#[0-9a-f]{6}$/i.test(data.color||'')?data.color:'#650d25';
  const align=field('Alinhamento',choice(['left','center','right'],['Esquerda','Centro','Direita']));align.value=['left','center','right'].includes(data.align)?data.align:'left';
- function style(){t.style.fontFamily=f.value;t.style.fontSize=size.value+'px';t.style.color=color.value;t.style.textAlign=align.value;}
+ const width=field('Largura (%)',document.createElement('input'));width.type='range';width.min=20;width.max=100;width.value=clamp(data.width,20,100,65);
+ const angle=field('Rotação',document.createElement('input'));angle.type='range';angle.min=-180;angle.max=180;angle.value=clamp(data.angle,-180,180,0);
+ const opacity=field('Opacidade',document.createElement('input'));opacity.type='range';opacity.min=10;opacity.max=100;opacity.value=clamp(data.opacity,10,100,100);
+ const depth=field('Camada',choice(['front','back'],['Sobre imagens','Atrás das imagens']));depth.value=data.depth==='back'?'back':'front';
+ function style(){t.style.fontFamily=f.value;t.style.fontSize=size.value+'px';t.style.color=color.value;t.style.textAlign=align.value;preview.textContent=t.value;preview.style.cssText=`left:${x}%;top:${y}%;width:${width.value}%;transform:translate(-50%,-50%) rotate(${angle.value}deg);opacity:${opacity.value/100};font-size:${size.value}px;color:${color.value};text-align:${align.value};`;preview.style.fontFamily=f.value;preview.classList.toggle('behind',depth.value==='back');}
+ preview.onpointerdown=e=>{if(!libertasPanel.open)return;e.preventDefault();preview.setPointerCapture(e.pointerId);const r=wrap.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,ox=x,oy=y;preview.onpointermove=m=>{x=clamp(ox+(m.clientX-sx)*100/r.width,0,100,50);y=clamp(oy+(m.clientY-sy)*100/r.height,0,100,50);style()};preview.onpointerup=preview.onpointercancel=()=>{preview.onpointermove=null;changed()}};
+
  function fit(){t.style.height='auto';t.style.height=Math.max(64,t.scrollHeight+4)+'px';}
- for(const e of [f,size,color,align])e.addEventListener('input',()=>{style();fit();changed()});t.addEventListener('input',()=>{fit();changed()});
- const remove=document.createElement('button');remove.type='button';remove.textContent='Excluir caixa';remove.onclick=()=>{if(confirm('Excluir este fragmento?')){box.remove();changed()}};tools.append(remove);
- box.append(t,tools);box.libertasData=()=>({text:t.value,font:f.value,size:Number(size.value),color:color.value,align:align.value});libertasRows.append(box);style();requestAnimationFrame(fit);return t;
+ for(const e of [f,size,color,align,width,angle,opacity,depth])e.addEventListener('input',()=>{style();fit();changed()});t.addEventListener('input',()=>{style();fit();changed()});
+ const remove=document.createElement('button');remove.type='button';remove.textContent='Excluir caixa';remove.onclick=()=>{if(confirm('Excluir este fragmento?')){box.remove();preview.remove();changed()}};tools.append(remove);
+ box.append(t,tools);box.libertasData=()=>({text:t.value,font:f.value,size:Number(size.value),color:color.value,align:align.value,x,y,width:Number(width.value),angle:Number(angle.value),opacity:Number(opacity.value),depth:depth.value});libertasRows.append(box);style();requestAnimationFrame(fit);return t;
 }
 libertasAdd.onclick=()=>{if(locked)return;const t=libertasBlock();if(t){changed();t.focus()}else alert('Limite de 30 caixas por página.');};
-function libertasRestore(items){libertasRows.replaceChildren();libertasPanel.open=false;if(Array.isArray(items))for(const item of items.slice(0,30))if(item&&typeof item==='object')libertasBlock(item);}
+function libertasRestore(items){libertasRows.replaceChildren();textOverlay.replaceChildren();libertasPanel.open=false;if(Array.isArray(items))for(const item of items.slice(0,30))if(item&&typeof item==='object')libertasBlock(item);}
 
 function pageSnapshot(){return {libertas:[...libertasRows.children].map(b=>b.libertasData()),text:writing.value,paper:paperChoice,decor,line:writing.className,customInk,clean:back.classList.contains('clean'),spell:spell.querySelector('input').checked,fields:Object.fromEntries(fields.map(id=>[id,$(id).value])),pieces:[...layer.children].map(p=>({src:p.querySelector('img,video').dataset.originalSrc||p.querySelector('img,video').src,style:p.style.cssText,angle:p.dataset.angle}))}}
 let blankBaseline=null, restoringPage=false;
@@ -309,4 +320,7 @@ try{const saved=localStorage.getItem(storageKey);if(saved)activate(Uint8Array.fr
 </style>
 <style>
 #libertasPanel,#libertasRows{position:relative;z-index:2;width:100%;max-width:100%;box-sizing:border-box}#libertasPanel{margin:12px 0;color:inherit}#libertasPanel summary,#libertasRows summary{cursor:pointer;padding:10px;font-family:Georgia,serif}#libertasPanel button,#libertasRows button{background:#392630;color:#f1e5df;border:1px solid #a77e8a;border-radius:5px;padding:10px;font:inherit}#libertasRows .libertasBlock{margin:10px 0;padding:8px;border:1px solid #a77e8a66;border-radius:5px}#libertasRows textarea{display:block;width:100%;min-height:64px;box-sizing:border-box;background:transparent;border:0;resize:vertical;padding:6px;line-height:1.5;overflow-wrap:anywhere}#libertasRows details{font:14px Georgia,serif}#libertasRows label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}#libertasRows select,#libertasRows input{max-width:65%;min-width:0}#libertasRows input[type=range]{accent-color:#762c45}
+</style>
+<style>
+#libertasOverlay{position:absolute;inset:0;pointer-events:none} .libertasPreview{position:absolute;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.3;z-index:3;pointer-events:none} .canvasWrap .ornLayer{z-index:2} #libertasOverlay{display:contents} .libertasPreview.behind{z-index:1} .canvasWrap:has(+ #libertasPanel[open]) .libertasPreview{pointer-events:auto;touch-action:none;outline:1px dashed #a77e8a;min-height:20px} #libertasPanel:not([open])+ #libertasRows{display:none} #libertasPanel summary,#libertasRows summary{list-style:none} #libertasPanel summary::-webkit-details-marker,#libertasRows summary::-webkit-details-marker{display:none} #libertasPanel summary:before,#libertasRows summary:before{content:'◇ ';color:#a77e8a} #libertasRows select{background:#392630;color:#f1e5df;border:1px solid #a77e8a;border-radius:5px;padding:8px} #libertasRows input[type=color]{width:64px;height:36px;border-radius:5px;padding:2px} #libertasPanel button{margin:4px}
 </style>
