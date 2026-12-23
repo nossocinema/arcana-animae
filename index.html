@@ -342,6 +342,25 @@ wrap.addEventListener('pointerdown',e=>{const n=e.target.closest('.piece,.libert
 const edit165=editing;editing=function(v){edit165(v);if(!v)chosen165.clear();paint165()};libertasPanel.addEventListener('toggle',paint165);
 }catch(e){console.warn('Coniunctio indisponível',e)}
 
+
+// Contemplatio: presentation only, using existing folio navigation and vault.
+{
+const launch181=document.createElement('button');launch181.type='button';launch181.id='contemplate181';launch181.textContent='☾ Contemplar página';folioBar.after(launch181);
+const read181=document.createElement('div');read181.id='reading181';read181.hidden=true;wrap.after(read181);
+let reading181=false, gesture181=null, moving181=false;
+const make181=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=e=>{e.stopPropagation();fn()};read181.append(b);return b};
+const prev181=make181('‹',()=>navigate181(-1));prev181.setAttribute('aria-label','Folha anterior');const count181=document.createElement('span');read181.append(count181);const next181=make181('›',()=>navigate181(1));next181.setAttribute('aria-label','Próxima folha');const exit181=make181('Editar',()=>leave181());exit181.className='exit181';
+function sync181(){if(!reading181||locked)return;const keys=folioKeys(folioBase(active)),i=keys.indexOf(active);count181.textContent='Folha '+(i+1)+' de '+keys.length;prev181.disabled=i<=0;next181.disabled=i<0||i>=keys.length-1;libertasPanel.open=false;selectPiece(null);editing(false);writing.readOnly=true;writing.blur();}
+function leave181(){reading181=false;gesture181=null;back.classList.remove('reading181');read181.hidden=true;read181.classList.remove('quiet181');writing.readOnly=false;wrap.classList.remove('turn181');}
+launch181.onclick=e=>{e.stopPropagation();if(locked||current!=='diary'||pageActionBusy)return;capture();save();reading181=true;back.classList.add('reading181');read181.hidden=false;sync181();wrap.scrollIntoView({block:'start'});};
+async function navigate181(dir){if(!reading181||locked||moving181||pageActionBusy)return;const keys=folioKeys(folioBase(active)),target=keys[keys.indexOf(active)+dir];if(!target)return;moving181=true;try{capture();await save();if(!reading181||locked)return;restore(target);show('diary');sync181();wrap.style.setProperty('--turn181',dir>0?'12px':'-12px');wrap.classList.remove('turn181');void wrap.offsetWidth;wrap.classList.add('turn181');wrap.scrollIntoView({block:'start'});}catch(e){alert('Não foi possível salvar a folha. Tente novamente.')}finally{moving181=false}}
+wrap.addEventListener('touchstart',e=>{if(!reading181||e.touches.length!==1||e.target.closest('video,button'))return;const t=e.touches[0];gesture181={x:t.clientX,y:t.clientY};},{passive:true});
+wrap.addEventListener('touchend',e=>{if(!reading181||!gesture181)return;const t=e.changedTouches[0],dx=t.clientX-gesture181.x,dy=t.clientY-gesture181.y;gesture181=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.5){e.preventDefault();navigate181(dx<0?1:-1)}},{passive:false});
+wrap.addEventListener('touchcancel',()=>gesture181=null);wrap.addEventListener('click',e=>{if(reading181&&!e.target.closest('video,button'))read181.classList.toggle('quiet181')});
+const show181=show;show=function(v){if(v!=='diary'&&reading181)leave181();show181(v);if(reading181)sync181()};
+const clear181=fontHooks.clear;fontHooks.clear=()=>{try{clear181()}finally{leave181();count181.textContent=''}};
+}
+
 pin.removeAttribute('inputmode');pin.autocomplete='off';form.querySelector('label').textContent='Senha pessoal';const confirmPin=document.createElement('input');confirmPin.type='password';confirmPin.placeholder='Repita a senha';confirmPin.autocomplete='off';pin.after(confirmPin);let existing;
 cover.onclick=async()=>{try{existing=await store();confirmPin.hidden=!!existing;msg.textContent=existing?'Digite sua senha pessoal.':'Crie uma senha longa (mínimo 12 caracteres). Guarde-a: não há recuperação sem ela.';lock.showModal();pin.focus()}catch{alert('Armazenamento indisponível.')}};
 form.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{if(existing){const result=await open(existing,pin.value);key=result.k;salt=result.s;records=result.data}else{if(pin.value.length<12||pin.value!==confirmPin.value){msg.textContent='Use pelo menos 12 caracteres e repita a mesma senha.';return}salt=bytes(16);key=await derive(pin.value,salt);records={};await store(await seal(key,salt,records))}locked=false;domainScope='';pin.value=confirmPin.value='';restore(today);show('home');lock.close();cover.classList.add('open');resetIdle()}catch{msg.textContent='Senha incorreta ou cofre indisponível.';key=null;salt=null;records={};locked=true}finally{busy=false}};
